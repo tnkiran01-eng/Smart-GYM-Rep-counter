@@ -1,0 +1,285 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Image Recognition System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #eaf0f8;
+}
+
+header {
+    background: #142d4e;
+    color: white;
+    text-align: center;
+    padding: 25px;
+}
+
+header h1 {
+    margin: 0;
+}
+
+.container {
+    max-width: 700px;
+    background: white;
+    margin: 40px auto;
+    padding: 30px;
+    border-radius: 15px;
+    text-align: center;
+    box-shadow: 0 5px 20px #0002;
+}
+
+.upload-area {
+    border: 2px dashed #315b8a;
+    padding: 30px;
+    border-radius: 12px;
+    margin: 20px 0;
+    background: #f7faff;
+}
+
+input {
+    margin-top: 15px;
+}
+
+button {
+    background: #1769aa;
+    color: white;
+    padding: 12px 25px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    margin: 10px;
+}
+
+button:hover {
+    background: #0c4778;
+}
+
+#preview {
+    max-width: 100%;
+    max-height: 300px;
+    display: none;
+    margin: 20px auto;
+    border-radius: 10px;
+}
+
+.result {
+    background: #f1f5f9;
+    padding: 20px;
+    border-radius: 10px;
+    margin-top: 20px;
+    text-align: left;
+}
+
+.result h2 {
+    color: #142d4e;
+    text-align: center;
+}
+
+#prediction {
+    color: #16834b;
+    font-size: 23px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.progress {
+    height: 12px;
+    background: #ddd;
+    border-radius: 10px;
+    margin-top: 7px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: #16834b;
+}
+
+#status {
+    color: #555;
+}
+
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #666;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>AI Image Recognition System</h1>
+    <p>Upload an image and identify it using Machine Learning</p>
+</header>
+
+<div class="container">
+
+    <h2>Image Classification</h2>
+
+    <p>Select an image from your computer</p>
+
+    <div class="upload-area">
+        <label><b>Choose an Image</b></label><br>
+        <input type="file" id="fileInput" accept="image/*">
+    </div>
+
+    <img id="preview" alt="Selected image">
+
+    <p id="status">Loading AI model...</p>
+
+    <div class="result">
+        <h2>Classification Result</h2>
+
+        <div id="prediction">
+            No prediction yet
+        </div>
+
+        <div id="results"></div>
+    </div>
+
+</div>
+
+<footer>
+    AI Image Recognition | Powered by Teachable Machine
+</footer>
+
+<script>
+
+const MODEL_URL =
+"https://teachablemachine.withgoogle.com/models/GpIILUkDm/";
+
+let model = null;
+
+async function loadModel() {
+    try {
+        model = await tmImage.load(
+            MODEL_URL + "model.json",
+            MODEL_URL + "metadata.json"
+        );
+
+        document.getElementById("status").innerText =
+            "Model loaded successfully. Upload an image.";
+
+    } catch(error) {
+        console.error(error);
+        document.getElementById("status").innerText =
+            "Model loading failed. Check internet connection.";
+    }
+}
+
+document.getElementById("fileInput").addEventListener("change",
+function(event) {
+
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+        document.getElementById("status").innerText =
+            "Please select an image file.";
+        return;
+    }
+
+    const image = document.getElementById("preview");
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+
+        image.onload = async function() {
+
+            image.style.display = "block";
+
+            if (!model) {
+                document.getElementById("status").innerText =
+                    "Please wait for the model to load.";
+                return;
+            }
+
+            document.getElementById("status").innerText =
+                "Analyzing image...";
+
+            try {
+                const predictions = await model.predict(image);
+
+                predictions.sort((a, b) =>
+                    b.probability - a.probability
+                );
+
+                const best = predictions[0];
+
+                document.getElementById("prediction").innerText =
+                    best.className + " - " +
+                    (best.probability * 100).toFixed(2) + "%";
+
+                const results = document.getElementById("results");
+                results.innerHTML = "";
+
+                predictions.forEach(item => {
+
+                    const percent =
+                        (item.probability * 100).toFixed(2);
+
+                    const row = document.createElement("div");
+                    row.style.margin = "15px 0";
+
+                    const heading = document.createElement("div");
+                    heading.style.display = "flex";
+                    heading.style.justifyContent = "space-between";
+
+                    const name = document.createElement("b");
+                    name.textContent = item.className;
+
+                    const score = document.createElement("span");
+                    score.textContent = percent + "%";
+
+                    heading.appendChild(name);
+                    heading.appendChild(score);
+
+                    const progress = document.createElement("div");
+                    progress.className = "progress";
+
+                    const fill = document.createElement("div");
+                    fill.className = "progress-fill";
+                    fill.style.width = percent + "%";
+
+                    progress.appendChild(fill);
+                    row.appendChild(heading);
+                    row.appendChild(progress);
+
+                    results.appendChild(row);
+                });
+
+                document.getElementById("status").innerText =
+                    "Classification completed successfully!";
+
+            } catch(error) {
+                console.error(error);
+                document.getElementById("status").innerText =
+                    "Image prediction failed.";
+            }
+        };
+
+        image.src = e.target.result;
+    };
+
+    reader.readAsDataURL(file);
+
+});
+
+loadModel();
+
+</script>
+
+</body>
+</html>
